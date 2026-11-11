@@ -1,10 +1,10 @@
-# Forward Widget Hub
+# Forward Widget
 
 自托管的 [Forward App](https://apps.apple.com/app/id6503940939) 模块托管平台。上传 `.js` 小组件或 `.fwd` 订阅文件，自动生成可在 Forward App 中导入的订阅链接。
 
-**在线示例：** https://forward-widget-hub.danmu.workers.dev
+本仓库是个人维护的 [RoaycL/forward-widget](https://github.com/RoaycL/forward-widget)，代码源自 [InchStudio/forward-widget-hub](https://github.com/InchStudio/forward-widget-hub)。后续维护统一在本仓库进行。
 
-> **注意：** 示例站仅供体验和测试，请勿将其作为正式使用。站内内容随时可能被清空或删除，请自行部署后使用。
+它是模块托管平台；另一个仓库 [RoaycL/ForwardWidgets](https://github.com/RoaycL/ForwardWidgets) 保存 `.fwd` 订阅内容，两者用途不同。
 
 ## 功能特性
 
@@ -29,13 +29,37 @@
 
 ---
 
-### 方式一：一键部署到 Cloudflare
+### 方式一：Cloudflare Workers 部署
 
-点击下方按钮，按提示授权 Cloudflare 和 GitHub 账号即可完成部署，无需任何手动配置：
+需要 Node.js、npm 和具有 Workers、D1、R2 权限的 Cloudflare 账号。先克隆并安装依赖：
 
-[![Deploy to Cloudflare Workers](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/InchStudio/forward-widget-hub)
+```bash
+git clone https://github.com/RoaycL/forward-widget.git
+cd forward-widget
+npm ci
+npx wrangler login
+```
 
-> 部署过程会自动创建所需的 D1 数据库和 R2 存储桶，并初始化数据表。后续每次推送到 `main` 分支都会自动重新部署。
+在 `wrangler.toml` 中核对 Worker 名称、D1 数据库 ID 和 R2 桶名。配置文件中的 ID 属于已有部署，新部署需要填入自己账号的资源；继续维护现有部署时，应保留原绑定，避免连接到空数据库。
+
+首次部署且账号中还没有对应资源时，创建 D1 和 R2：
+
+```bash
+npx wrangler d1 create forward-widget-hub-db
+npx wrangler r2 bucket create forward-widget-hub-storage
+```
+
+将返回的 D1 ID 写入 `wrangler.toml` 的 `database_id`，确认绑定名仍为 `DB`、`STORAGE`。已有同名资源时直接复用实际 ID，无需重新创建。资源名保留历史的 `forward-widget-hub-*`，与 GitHub 仓库名相互独立。
+
+初始化表结构、构建并部署：
+
+```bash
+npx wrangler d1 execute forward-widget-hub-db --remote --file=d1-schema.sql
+npm run build:cf
+npx wrangler deploy
+```
+
+更新代码后重新运行最后两条命令。当前仓库不含 GitHub Actions 自动部署工作流；如需自动部署，可另外在 Cloudflare 配置本仓库的 Git 集成。命令说明见 [Wrangler 官方文档](https://developers.cloudflare.com/workers/wrangler/commands/) 与 [D1 命令文档](https://developers.cloudflare.com/d1/wrangler-commands/)。
 
 ---
 
@@ -44,8 +68,8 @@
 #### 1. 克隆项目
 
 ```bash
-git clone https://github.com/InchStudio/forward-widget-hub.git
-cd forward-widget-hub
+git clone https://github.com/RoaycL/forward-widget.git
+cd forward-widget
 ```
 
 #### 2. 启动服务
@@ -102,7 +126,7 @@ server {
 
 #### 数据备份
 
-所有数据存储在项目根目录的 `./data` 文件夹中，备份只需复制这个文件夹：
+Docker 部署的数据存储在项目根目录的 `./data` 文件夹。复制前先用 `docker compose stop` 停止写入，再备份整个目录（包括可能存在的 SQLite WAL 文件），完成后运行 `docker compose start`：
 
 ```
 data/
@@ -181,4 +205,4 @@ environment:
 
 ## License
 
-MIT
+上游 README 声明使用 MIT。源码来源见 [InchStudio/forward-widget-hub](https://github.com/InchStudio/forward-widget-hub)；本仓库当前未附独立的 `LICENSE` 文件。
